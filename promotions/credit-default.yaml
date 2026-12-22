@@ -1,0 +1,4 @@
+model: credit-default
+champion: 2
+approved_by: "risk reviewer (demo)"
+reason: "Higher AUC in every segment"

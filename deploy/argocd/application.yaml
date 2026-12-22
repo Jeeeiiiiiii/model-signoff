@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: promotions
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: http://signoff-git:8080/git/signoff-gitops.git
+    targetRevision: main
+    path: promotions
+  destination: {server: "https://kubernetes.default.svc", namespace: mlops}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry: {limit: 0}

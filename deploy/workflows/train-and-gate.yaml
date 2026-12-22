@@ -1,0 +1,82 @@
+# Train a candidate, then run the gate against the current champion.
+# A blocked model is a normal result (output `result: fail`), not a failed workflow.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: signoff-runner, namespace: mlops}
+---
+# The Argo executor reports step outputs through WorkflowTaskResults.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: signoff-runner, namespace: mlops}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: signoff-runner, namespace: mlops}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: signoff-runner}
+subjects: [{kind: ServiceAccount, name: signoff-runner, namespace: mlops}]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: train-and-gate
+  namespace: mlops
+spec:
+  serviceAccountName: signoff-runner
+  entrypoint: main
+  ttlStrategy: {secondsAfterCompletion: 86400}
+  podGC: {strategy: OnPodSuccess}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile: {type: RuntimeDefault}
+  arguments:
+    parameters:
+      - {name: model, value: credit-default}
+      - {name: algo, value: xgboost, enum: [logreg, xgboost]}
+      - {name: feature-set, value: base}
+  templates:
+    - name: main
+      steps:
+        - - name: train
+            template: train
+        - - name: gate
+            template: gate
+            arguments:
+              parameters: [{name: version, value: "{{steps.train.outputs.parameters.version}}"}]
+
+    - name: train
+      container:
+        image: signoff:dev
+        imagePullPolicy: Never
+        command: [python, -m, signoff]   # the executor needs it; it can't read a local image's ENTRYPOINT
+        args: [train, --model, "{{workflow.parameters.model}}", --algo, "{{workflow.parameters.algo}}",
+               --feature-set, "{{workflow.parameters.feature-set}}", --version-file, /tmp/version]
+        env: &env
+          - {name: MLFLOW_TRACKING_URI, value: "http://mlflow.mlops.svc:5000"}
+        resources: &res
+          requests: {cpu: 500m, memory: 512Mi}
+          limits: {memory: 1536Mi}
+        securityContext: &sc
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+      outputs:
+        parameters: [{name: version, globalName: version, valueFrom: {path: /tmp/version}}]
+
+    - name: gate
+      inputs:
+        parameters: [{name: version}]
+      container:
+        image: signoff:dev
+        imagePullPolicy: Never
+        command: [python, -m, signoff]   # the executor needs it; it can't read a local image's ENTRYPOINT
+        args: [gate, --model, "{{workflow.parameters.model}}", --version, "{{inputs.parameters.version}}",
+               --result-file, /tmp/result, --exit-zero]
+        env: *env
+        resources: *res
+        securityContext: *sc
+      outputs:
+        parameters: [{name: result, globalName: result, valueFrom: {path: /tmp/result}}]

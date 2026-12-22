@@ -1,0 +1,7 @@
+.venv/
+.local/
+__pycache__/
+*.pyc
+.pytest_cache/
+# raw data is downloaded by scripts/get-data.ps1; only the holdout lock is committed
+data/raw/

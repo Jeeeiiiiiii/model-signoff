@@ -1,0 +1,6 @@
+# Changing which model version is in use needs a risk reviewer's approval.
+# Branch protection on main must require code owner review for this to apply.
+/promotions/        @risk-reviewers
+# Gate rules are part of the control, so changing them needs the same approval.
+/models/*/pipeline.yaml   @risk-reviewers @ml-platform
+/signoff/gate.py          @risk-reviewers @ml-platform

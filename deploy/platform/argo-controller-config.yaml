@@ -1,0 +1,13 @@
+# Argo's own init/wait containers must meet the namespace's `restricted` Pod Security
+# level too, or every workflow pod is refused at admission.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: workflow-controller-configmap, namespace: argo}
+data:
+  executor: |
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      allowPrivilegeEscalation: false
+      capabilities: {drop: [ALL]}
+      seccompProfile: {type: RuntimeDefault}

@@ -1,0 +1,9 @@
+.venv
+.local
+.git
+evidence
+docs
+tests
+scenarios
+**/__pycache__
+data/raw/*.zip

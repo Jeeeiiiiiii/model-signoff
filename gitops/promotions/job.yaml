@@ -1,0 +1,37 @@
+# Runs on every sync (an Argo CD Sync hook). Promotion is idempotent: a model already
+# at the requested version is left alone. A refused promotion fails the Job, which fails
+# the sync, so a blocked model can't reach @champion through Git either.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: apply-promotions
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: promote
+          image: signoff:dev
+          imagePullPolicy: Never
+          args: [promote, --model, all]
+          env:
+            - {name: MLFLOW_TRACKING_URI, value: "http://mlflow.mlops.svc:5000"}
+            - {name: PROMOTIONS_DIR, value: /promotions}
+          resources:
+            requests: {cpu: 200m, memory: 384Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: promotions, mountPath: /promotions, readOnly: true}]
+      volumes:
+        - name: promotions
+          configMap: {name: promotions}

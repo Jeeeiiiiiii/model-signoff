@@ -1,0 +1,70 @@
+# One file per model. Everything the platform needs to train, check and
+# release this model is here; the code is shared by every model.
+name: credit-default
+description: Probability that a card holder defaults on next month's payment.
+owner: credit-risk-team
+risk_tier: high          # high = a risk reviewer must approve every promotion
+
+data:
+  loader: uci_credit_default   # signoff/datasets.py
+  target: default
+  # Rows are split by a hash of their ID, so the split never changes when the
+  # file is re-downloaded or reordered. The holdout is frozen: its hash is
+  # recorded the first time and every later evaluation must match it.
+  split: {train: 6, validation: 2, holdout: 2}
+
+# Protected attributes (SEX, MARRIAGE, AGE) are not model inputs. They are
+# kept for the fairness and segment checks below.
+# A model version records which feature set it was trained with.
+feature_sets:
+  base:
+    - LIMIT_BAL
+    - EDUCATION
+    - PAY_0
+    - PAY_2
+    - PAY_3
+    - PAY_4
+    - PAY_5
+    - PAY_6
+    - BILL_AMT1
+    - BILL_AMT2
+    - BILL_AMT3
+    - BILL_AMT4
+    - BILL_AMT5
+    - BILL_AMT6
+    - PAY_AMT1
+    - PAY_AMT2
+    - PAY_AMT3
+    - PAY_AMT4
+    - PAY_AMT5
+    - PAY_AMT6
+  # base + five features derived from it (signoff/datasets.py: derive_credit)
+  extended:
+    - <base>
+    - UTILISATION      # this month's bill / credit limit
+    - AVG_UTIL         # average bill over six months / credit limit
+    - MAX_DELAY        # worst repayment status in six months
+    - MONTHS_LATE      # months with a late payment
+    - PAID_SHARE       # total paid / total billed
+
+segments:
+  age_band: {column: AGE, bins: [20, 30, 40, 50, 80], labels: ["21-30", "31-40", "41-50", "51+"]}
+  sex: {column: SEX, labels: {1: male, 2: female}}
+  education: {column: EDUCATION, labels: {1: graduate school, 2: university, 3: high school}, default: other or unknown}
+
+gate:
+  metric: roc_auc
+  min_metric: 0.70          # absolute floor, also applies to the first model
+  min_gain: 0.005           # must beat the champion by at least this much
+  max_segment_drop: 0.01    # may not be worse than the champion by more than this in any segment
+  # A group drop is a clear failure only if the whole 95 % bootstrap interval of
+  # (candidate - champion) is below zero. A drop the data can't confirm (a small
+  # group) is flagged for review: it can go live only if the approval names it.
+  confidence: 0.95
+  bootstrap_samples: 1000
+  fairness:
+    column: SEX
+    # Of the people who really defaulted, the share the model catches must be
+    # similar for each group (equal opportunity). Gap = max - min across groups.
+    max_recall_gap: 0.05
+  max_score_psi: 0.10       # score distribution validation vs holdout: is the model stable?

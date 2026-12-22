@@ -1,0 +1,12 @@
+# kubectl create -f this file (generateName gives each run its own name).
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: credit-default-
+  namespace: mlops
+spec:
+  workflowTemplateRef: {name: train-and-gate}
+  arguments:
+    parameters:
+      - {name: algo, value: logreg}
+      - {name: feature-set, value: base}

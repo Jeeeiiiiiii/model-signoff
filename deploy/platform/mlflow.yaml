@@ -1,0 +1,75 @@
+# MLflow tracking server and model registry for the cluster.
+# SQLite + local artifacts on one volume: fine for a lab, see README for production.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: mlflow-data, namespace: mlops}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mlflow, namespace: mlops, labels: {app: mlflow}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: mlflow}}
+  template:
+    metadata: {labels: {app: mlflow}}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mlflow
+          image: ghcr.io/mlflow/mlflow:v3.18.0
+          command: [mlflow, server]
+          args:
+            - --backend-store-uri=sqlite:////data/mlflow.db
+            - --artifacts-destination=/data/artifacts
+            - --serve-artifacts
+            - --host=0.0.0.0
+            - --port=5000
+            - --workers=1   # each worker is a full Python process; the default needs over 1 GB
+            # MLflow 3 rejects unknown Host headers (DNS-rebinding protection).
+            - --allowed-hosts=mlflow,mlflow.mlops,mlflow.mlops.svc,mlflow.mlops.svc.cluster.local,mlflow:5000,mlflow.mlops:5000,mlflow.mlops.svc:5000,mlflow.mlops.svc.cluster.local:5000,localhost:15000,127.0.0.1:15000
+          env:
+            - {name: HOME, value: /tmp}
+            # MLflow 3 starts ~8 background job workers (~240 MB each) for features this
+            # registry doesn't use. Without this the pod needs ~1.9 GB and was OOM-killed.
+            - {name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false"}
+          ports: [{containerPort: 5000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: mlflow-data}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mlflow, namespace: mlops}
+spec:
+  type: NodePort
+  selector: {app: mlflow}
+  ports: [{port: 5000, targetPort: 5000, nodePort: 30500}]

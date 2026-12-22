@@ -1,0 +1,91 @@
+{
+  "model": "credit-default",
+  "version": 1,
+  "evaluated_at": "2026-11-12T10:52:39Z",
+  "result": "pass",
+  "flags": [],
+  "champion_version": null,
+  "holdout_sha256": "53adf7b98413d92cca2b0e1ef910f1ca395a0e16293ede48fa5b7ced9b059101",
+  "holdout_rows": 6091,
+  "candidate": {
+    "version": 1,
+    "algo": "logreg, base features",
+    "auc": 0.7116603971675078,
+    "threshold": 0.27,
+    "segments": {
+      "age_band": {
+        "21-30": 0.7189893511884172,
+        "31-40": 0.7099255086071987,
+        "41-50": 0.7138092765662859,
+        "51+": 0.6913203538073825
+      },
+      "sex": {
+        "female": 0.704836078869584,
+        "male": 0.7186355021530411
+      },
+      "education": {
+        "graduate school": 0.6964377345471185,
+        "high school": 0.7113344344689218,
+        "other or unknown": 0.570446735395189,
+        "university": 0.7169473713062876
+      }
+    },
+    "recall_by_group": {
+      "female": 0.509020618556701,
+      "male": 0.5223367697594502
+    },
+    "score_psi": 0.003815245111163081,
+    "sizes": {
+      "age_band": {
+        "31-40": 2225,
+        "21-30": 2142,
+        "41-50": 1263,
+        "51+": 461
+      },
+      "sex": {
+        "female": 3636,
+        "male": 2455
+      },
+      "education": {
+        "university": 2860,
+        "graduate school": 2120,
+        "high school": 1008,
+        "other or unknown": 103
+      }
+    },
+    "diff_ci": {}
+  },
+  "champion": null,
+  "checks": [
+    {
+      "name": "Minimum quality",
+      "status": "pass",
+      "detail": "AUC 0.7117 vs floor 0.70",
+      "flags": []
+    },
+    {
+      "name": "Beats the current model",
+      "status": "skipped",
+      "detail": "No champion yet: this would be the first model",
+      "flags": []
+    },
+    {
+      "name": "No group got worse",
+      "status": "skipped",
+      "detail": "No champion to compare with",
+      "flags": []
+    },
+    {
+      "name": "Fair across groups",
+      "status": "pass",
+      "detail": "Defaulters caught by SEX: female 50.9%, male 52.2%; gap 1.3% (max 5%)",
+      "flags": []
+    },
+    {
+      "name": "Stable scores",
+      "status": "pass",
+      "detail": "Score PSI validation vs holdout 0.004 (max 0.10)",
+      "flags": []
+    }
+  ]
+}

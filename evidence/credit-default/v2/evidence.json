@@ -1,0 +1,95 @@
+{
+  "model": "credit-default",
+  "version": 2,
+  "owner": "credit-risk-team",
+  "risk_tier": "high",
+  "promoted_at": "2026-11-12T10:55:11Z",
+  "previous_champion": 1,
+  "approval": {
+    "approved_by": "risk reviewer (demo)",
+    "reason": "Higher AUC in every segment",
+    "acknowledged": [],
+    "ticket": null,
+    "promotion_commit": "not recorded (no Git history where this ran)"
+  },
+  "model_version": {
+    "run_id": "7784d87f9d4b4bfbbb645232e7e4c9e6",
+    "algo": "xgboost",
+    "feature_set": "base",
+    "features": [
+      "LIMIT_BAL",
+      "EDUCATION",
+      "PAY_0",
+      "PAY_2",
+      "PAY_3",
+      "PAY_4",
+      "PAY_5",
+      "PAY_6",
+      "BILL_AMT1",
+      "BILL_AMT2",
+      "BILL_AMT3",
+      "BILL_AMT4",
+      "BILL_AMT5",
+      "BILL_AMT6",
+      "PAY_AMT1",
+      "PAY_AMT2",
+      "PAY_AMT3",
+      "PAY_AMT4",
+      "PAY_AMT5",
+      "PAY_AMT6"
+    ],
+    "decision_threshold": "0.23",
+    "train_filter": "none",
+    "train_data_sha256": "76353b29ff412654edf6eb9fea4777ed3ab84714fa512792795ef037b8356d47",
+    "holdout_sha256": "53adf7b98413d92cca2b0e1ef910f1ca395a0e16293ede48fa5b7ced9b059101"
+  },
+  "gate": {
+    "result": "pass",
+    "evaluated_at": "2026-11-12T10:54:38Z",
+    "compared_with": "1",
+    "report": "evidence/credit-default/v2/evaluation.md",
+    "report_sha256": "a61e3f7d9d3c86437f466bfd1d972104a1669bea187f4ecab5917a3f76232ab5",
+    "report_unchanged": true,
+    "checks": [
+      {
+        "name": "Minimum quality",
+        "status": "pass",
+        "detail": "AUC 0.7746 vs floor 0.70",
+        "flags": []
+      },
+      {
+        "name": "Beats the current model",
+        "status": "pass",
+        "detail": "AUC 0.7746 vs champion v1 0.7117 (needs at least 0.7167)",
+        "flags": []
+      },
+      {
+        "name": "No group got worse",
+        "status": "pass",
+        "detail": "Every segment within 0.01 AUC of the champion or better",
+        "flags": []
+      },
+      {
+        "name": "Fair across groups",
+        "status": "pass",
+        "detail": "Defaulters caught by SEX: female 61.3%, male 63.1%; gap 1.7% (max 5%)",
+        "flags": []
+      },
+      {
+        "name": "Stable scores",
+        "status": "pass",
+        "detail": "Score PSI validation vs holdout 0.003 (max 0.10)",
+        "flags": []
+      }
+    ]
+  },
+  "environment": {
+    "code_commit": "uncommitted",
+    "python": "3.12.10",
+    "mlflow": "3.18.0",
+    "scikit-learn": "1.7.2",
+    "xgboost": "3.4.1",
+    "pandas": "2.3.3",
+    "tracking_uri": "sqlite:///\u2026"
+  }
+}

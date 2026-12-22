@@ -1,0 +1,9 @@
+# What Argo CD applies. The promotion files are copied in from ../../promotions by
+# scripts/gitops.ps1; each approved change to them re-runs the promotion Job.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mlops
+resources: [job.yaml]
+configMapGenerator:
+  - name: promotions
+    files: []   # filled by scripts/gitops.ps1 with every promotions/*.yaml
