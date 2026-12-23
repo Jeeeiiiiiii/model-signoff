@@ -20,6 +20,24 @@ trains and gates each model (70–90 s per run), the approval is a Git commit, a
 (about a minute from commit to `@champion`). An approval without a named approver, and an approval for
 v3, both fail the Argo CD sync and leave the model in use unchanged.
 
+### Surviving a runtime upgrade
+
+A model saved as a pickled Python wrapper can stop opening when Python is upgraded.
+[`scenarios/runtime_upgrade.py`](scenarios/runtime_upgrade.py) does it for real: train and pickle two
+models in Python 3.10, then try to use them in 3.12. [8 of 8 checks pass](docs/results/runtime-upgrade.md):
+
+| | XGBoost | Logistic regression |
+|---|---|---|
+| Pickled wrapper in 3.12 | `TypeError: code() argument 13 must be str, not int` | same error |
+| Moved off pickle to | XGBoost's own model file | skops |
+| Largest score change over 6,091 customers | 0 | 3.3e-16 |
+| Decisions that changed | 0 | 0 |
+
+`python -m signoff.portable rescue` runs in the old environment and refuses to open a pickle whose hash
+doesn't match. `verify` runs in the new one and refuses a model that loads but answers differently: a copy
+that had lost 50 of its 300 trees loaded fine, changed 49 decisions, and was refused. The problem is the one
+[Zalando described](https://engineering.zalando.com/posts/2026/10/upgrading-mlflow-pipelines.html) in October 2026.
+
 ### Two findings the gate surfaced
 
 **The first "blocked" verdict was based on noise.** v3's drop for the "other or unknown" education group
@@ -125,8 +143,9 @@ Windows, PowerShell, Python 3.12.
 ```powershell
 ./scripts/get-data.ps1                                   # 5.5 MB, checked against a known SHA-256
 py -3.12 -m venv .venv; .venv/Scripts/pip install -r requirements.txt
-.venv/Scripts/python -m pytest -q                        # 26 tests
+.venv/Scripts/python -m pytest -q                        # 38 tests
 .venv/Scripts/python scenarios/release_story.py          # the full story, about 1 minute
+.venv/Scripts/python scenarios/runtime_upgrade.py        # Python 3.10 to 3.12; needs uv
 
 .venv/Scripts/python -m signoff train  --model credit-default --algo xgboost [--feature-set extended]
 .venv/Scripts/python -m signoff gate   --model credit-default --version 4
@@ -172,10 +191,14 @@ second one planned.
   drift over time can't be tested with this dataset.
 - **Small groups are still small.** Bootstrap intervals make the uncertainty visible, but 103 customers
   can't confirm or rule out a moderate drop; the review outcome hands that judgment to a person.
-- **The CI workflow is written but has not run**: the repo has no GitHub remote yet. In the cluster,
+- **In CI, only the tests are proven.** The promotion jobs need a shared registry, which this repo doesn't
+  have. In the cluster,
   `promotion_commit` isn't recorded; Argo CD's sync history has the commit.
 - **Lab shortcuts on the cluster:** the Argo Workflows UI has no login, Argo CD's SSO and notifications
   are off, and a failed sync is only visible in Argo CD (no alert yet).
+- **Moving a model off pickle is a separate command**, not a step in the release flow. It handles XGBoost
+  classifiers and scikit-learn models. The skops files still depend on the scikit-learn version, which is
+  why `verify` compares predictions instead of trusting the format.
 - **Not built yet:** the copier project template, the fraud model as a second model, and the self-hosted
   vs SageMaker comparison.
 

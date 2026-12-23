@@ -1,4 +1,4 @@
-# Written, not yet run. The promotion jobs need an MLFLOW_TRACKING_URI secret.
+# The promotion jobs need an MLFLOW_TRACKING_URI secret, which isn't set: only the tests are proven.
 # MLFLOW_TRACKING_URI points CI at the shared registry; locally it is a SQLite file.
 name: signoff
 on:
